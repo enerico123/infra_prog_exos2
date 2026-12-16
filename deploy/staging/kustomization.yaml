@@ -6,5 +6,5 @@ resources:
   - service.yaml
 images:
   - name: flask-demo
-    newName: <ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/flask-demo
+    newName: 427331175266.dkr.ecr.us-east-1.amazonaws.com/flask-demo
     newTag: fd32afdc5382abf5e0a8034402c11ee84e36c540
