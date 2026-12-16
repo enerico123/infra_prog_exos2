@@ -1,0 +1,15 @@
+.git
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+.coverage
+coverage.xml
+.github/
+deploy/
+terraform_eks/
+README.md
+Dockerfile
+.dockerignore
+app/test_app.py
+app/requirements-dev.txt
