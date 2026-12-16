@@ -1,0 +1,15 @@
+# Journal d'usage de l'IA
+
+Outil utilisé : Claude Code (assistant IA en ligne de commande).
+Aucun identifiant AWS, jeton de session, numéro de compte ni secret GitHub n'a été communiqué à l'IA.
+
+| Date et étape | Outil IA et objectif du prompt | Ce que j'ai retenu | Ce que j'ai vérifié, modifié ou rejeté |
+|---|---|---|---|
+| 2026-12-15, projet (consignes) | Claude Code : lecture des consignes transversales et de la fiche 1, explication du projet et du pipeline en 6 étapes | Principe « build once, deploy many » : l'image est construite une fois, le même tag passe de staging à prod | J'ai relu les PDF moi-même pour confirmer le résumé |
+| 2026-12-15, fiche 1 | Claude Code : explication du code Terraform fourni (VPC, NAT, EKS, node group, LabRole) | Le plan crée 21 ressources. Les nœuds sont dans des sous-réseaux privés et sortent par la NAT | J'ai relu `terraform plan` avant de valider. Le `tfstate` du dépôt du prof est vide : on ne pousse rien depuis `terraform_eks` |
+| 2026-12-15, fiche 1 | Claude Code : modification `scaling_config` à 2 nœuds, puis `terraform init`, `plan`, `apply` | Une t3.small ne tient qu'environ 11 pods, il faut 2 nœuds pour Argo CD | J'ai vérifié `kubectl get nodes` (2 `Ready`) et `kubectl get pods -A` |
+| 2026-12-16, fiche 1 | Claude Code : `terraform destroy` interrompu (node group bloqué en `DELETING`, PC fermé), puis recréation | Après un destroy partiel, `terraform apply` recrée uniquement ce qui manque | J'ai vérifié l'état réel avec l'AWS CLI avant de relancer. Je n'ai pas touché aux NAT d'un autre exercice (VPC heh-*) |
+| 2026-12-16, fiche 4 (anticipé) | Claude Code : installation d'Argo CD dans le namespace `argocd` | Installation avec le manifeste officiel et `--server-side` ; connexion avec le compte local `admin`, sans compte externe | J'ai vérifié que les 7 pods étaient `Running` |
+| 2026-12-16, fiche 2 | Claude Code : mise en place de l'environnement local (venv, pytest, ruff, flask run) | Le `.venv` isole les dépendances. Sans l'activer, il faut appeler `.venv\Scripts\python.exe -m ...`. Flask ne recharge pas le code tout seul | J'ai lancé moi-même les commandes et vu `/version` répondre `200` après redémarrage du serveur |
+| 2026-12-16, fiche 2 | Claude Code : ajout de l'endpoint `/version` et de 2 tests (`/version` et route inconnue en 404) | Un endpoint est une URL associée à une fonction ; `test_client()` simule un navigateur sans serveur | 4 tests passent, couverture 100 %, `ruff` OK |
+| 2026-12-16, fiche 2 | Claude Code : génération du Dockerfile multi-stage et du `.dockerignore` (l'IA l'a écrit, la fiche demandait de l'écrire moi-même ; le prof a levé l'encadrement) | Builder `python:3.11-slim` puis image distroless `nonroot` ; `pip install --target` + `PYTHONPATH` ; `ARG` donne la valeur au build, `ENV` la rend lisible au runtime ; `ENTRYPOINT` en liste JSON car pas de shell | J'ai vérifié : build OK, `/`, `/healthz`, `/version` en `200`, `"version":"local"`, utilisateur 65532 (non-root), pas de shell. Taille 90,5 Mo contre 189 Mo pour `python:3.11-slim`. Le port 8080 local étant pris par un autre lab (Zabbix), test sur 8090 |
