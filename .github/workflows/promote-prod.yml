@@ -1,0 +1,53 @@
+name: Promote to prod
+
+# Lancé à la main depuis l'onglet Actions : la production ne change
+# que sur décision d'une personne.
+on:
+  workflow_dispatch:
+
+# Permissions minimales : écrire une branche et ouvrir une PR, rien de plus.
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Lire le tag actuellement déployé en staging.
+      - name: Lire le tag de staging
+        id: staging
+        run: |
+          TAG=$(yq '.images[0].newTag' deploy/staging/kustomization.yaml)
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ] || [ "$TAG" = "initial" ]; then
+            echo "Aucun tag valide en staging ($TAG) : rien à promouvoir." >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      # Écrire exactement le même tag en prod : l'image n'est jamais reconstruite.
+      - name: Écrire le tag en prod
+        env:
+          TAG: ${{ steps.staging.outputs.tag }}
+        run: yq -i ".images[0].newTag = \"${TAG}\"" deploy/prod/kustomization.yaml
+
+      # Crée la branche, le commit et la Pull Request. Ne fusionne jamais :
+      # la fusion est faite par une personne, après relecture.
+      - name: Ouvrir la Pull Request
+        uses: peter-evans/create-pull-request@v8.1.4
+        with:
+          branch: promote/${{ steps.staging.outputs.tag }}
+          base: main
+          add-paths: deploy/prod/kustomization.yaml
+          commit-message: "chore(prod): promote flask-demo -> ${{ steps.staging.outputs.tag }}"
+          title: "Promotion en production : flask-demo ${{ steps.staging.outputs.tag }}"
+          body: |
+            Promotion en production de l'image testée en staging.
+
+            - Tag : `${{ steps.staging.outputs.tag }}`
+            - Fichier modifié : `deploy/prod/kustomization.yaml`
+            - L'image n'est pas reconstruite : c'est exactement celle qui tourne en staging.
+
+            À relire avant de fusionner. Après la fusion, Argo CD synchronise `flask-prod`.
