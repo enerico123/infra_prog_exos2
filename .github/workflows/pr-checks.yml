@@ -1,0 +1,71 @@
+name: PR checks
+
+# Se déclenche sur chaque Pull Request qui vise main.
+on:
+  pull_request:
+    branches: [main]
+
+# Permissions minimales (principe du moindre privilège) :
+# lire le code, et lire les PR (nécessaire à Gitleaks).
+permissions:
+  contents: read
+  pull-requests: read
+
+# 4 jobs indépendants : ils tournent en parallèle et l'échec de l'un
+# ne masque pas les autres.
+jobs:
+  tests:
+    name: Tests (ruff, pytest, couverture)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: app/requirements-dev.txt
+      - run: pip install -r app/requirements-dev.txt
+      # Lint : échoue si ruff signale une erreur.
+      - run: ruff check app
+      # Tests : échoue si un test casse ou si la couverture est sous 80 %.
+      - run: pytest app --cov=app --cov-report=term --cov-fail-under=80
+
+  security:
+    name: Security checks (Bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: app/requirements-dev.txt
+      - run: pip install -r app/requirements-dev.txt
+      # -x exclut les tests : Bandit signale leurs "assert" comme un risque.
+      - run: bandit -r app -x app/test_app.py
+
+  dependencies:
+    name: Dependency checks (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: app/requirements-dev.txt
+      - run: pip install -r app/requirements-dev.txt
+      # Vérifie les dépendances d'exécution (celles qui partent dans l'image).
+      - run: pip-audit -r app/requirements.txt
+
+  secrets:
+    name: Secret detection (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Historique complet : sans ça, seul le dernier commit serait analysé.
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
