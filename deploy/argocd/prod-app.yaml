@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: flask-demo-prod
+  namespace: argocd          # les Applications vivent dans le namespace d'Argo CD
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/enerico123/infra_prog_exos2.git
+    targetRevision: main     # branche surveillée
+    path: deploy/prod     # dossier surveillé (contient le kustomization.yaml)
+  destination:
+    server: https://kubernetes.default.svc   # le cluster où tourne Argo CD
+    namespace: flask-prod
+  syncPolicy:
+    automated:
+      prune: true            # supprime du cluster ce qui est retiré de Git
+      selfHeal: true         # annule les modifications faites à la main dans le cluster
+    syncOptions:
+      - CreateNamespace=true # crée flask-prod s'il n'existe pas
